@@ -4,3 +4,5 @@ __pycache__/
 # saídas geradas pela skill
 campanhas.json
 relatorios-cortes/
+# histórico de coletas do app
+dados/

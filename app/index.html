@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campanhas de cortes</title>
+<style>
+  :root { color-scheme: light dark; --borda: #8884; --fundo: #8881; --destaque: #2563eb; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 1000px; padding: 1.5rem; }
+  header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  button { font: inherit; padding: .5rem 1rem; border-radius: 8px; border: 1px solid var(--borda); background: var(--fundo); color: inherit; cursor: pointer; }
+  button.principal { background: var(--destaque); color: #fff; border-color: var(--destaque); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .filtros { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
+  .filtros input[type=search], select { font: inherit; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: inherit; }
+  .filtros input[type=search] { flex: 1; min-width: 200px; }
+  .aviso { padding: .75rem 1rem; border-radius: 8px; background: var(--fundo); border-left: 4px solid #f59e0b; margin: 1rem 0; }
+  .resumo { color: #888; }
+  .card { border: 1px solid var(--borda); border-radius: 10px; padding: 1rem; margin: .75rem 0; }
+  .card.oculta { opacity: .45; }
+  .card h2 { margin: 0 0 .25rem; font-size: 1.1rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  .nova { font-size: .75rem; background: #16a34a; color: #fff; padding: .1rem .5rem; border-radius: 99px; }
+  .card dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .5rem 0; }
+  .card dt { font-weight: 600; }
+  .card dd { margin: 0; }
+  .card details { color: #888; }
+  .acoes { display: flex; gap: .5rem; }
+  .acoes a { padding: .4rem .9rem; border-radius: 8px; background: var(--destaque); color: #fff; text-decoration: none; }
+  section { margin-top: 2rem; }
+  li { margin: .25rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campanhas de cortes</h1>
+  <div class="acoes">
+    <button id="exportar">Exportar resumo</button>
+    <button id="coletar" class="principal">Buscar campanhas</button>
+  </div>
+</header>
+<p class="resumo" id="resumo">Carregando…</p>
+
+<div class="aviso">
+  Confira a <strong>autorização do criador</strong> na página da campanha antes de entrar. O app só lê páginas públicas:
+  não posta, não baixa vídeos e não se inscreve em nada. Campanhas de política e apostas já saem da lista.
+</div>
+
+<div class="filtros">
+  <input type="search" id="busca" placeholder="Buscar por criador, título ou regra…" aria-label="Buscar">
+  <select id="fonte" aria-label="Fonte"><option value="">Todas as fontes</option></select>
+  <select id="rede" aria-label="Rede"><option value="">Todas as redes</option></select>
+  <label><input type="checkbox" id="soNovas"> Só novas</label>
+  <label><input type="checkbox" id="verOcultas"> Mostrar ocultas</label>
+</div>
+
+<div id="lista"></div>
+
+<section>
+  <h2>Erros na coleta</h2>
+  <ul id="erros"></ul>
+</section>
+<section>
+  <h2>Fontes para conferir à mão</h2>
+  <p class="resumo">Estas não têm listagem pública legível. Abra e veja se há campanhas autorizadas.</p>
+  <ul id="manuais"></ul>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const ocultas = new Set(JSON.parse(localStorage.getItem("ocultas") || "[]"));
+let dados = { coleta: null, manuais: [] };
+
+const chave = c => `${c.fonte}|${c.titulo}|${c.link}`;
+const lista = v => Array.isArray(v) ? v.join(", ") : v;
+const seguro = url => /^https?:\/\//.test(url || "") ? url : null;
+
+function el(tag, props = {}, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...filhos.filter(f => f != null));
+  return e;
+}
+
+function preencherSelect(sel, valores) {
+  const atual = sel.value;
+  sel.length = 1;
+  [...new Set(valores)].sort().forEach(v => sel.add(new Option(v, v)));
+  sel.value = atual;
+}
+
+function visiveis() {
+  const termo = $("busca").value.toLowerCase();
+  return (dados.coleta?.campanhas || []).filter(c =>
+    (!$("fonte").value || c.fonte === $("fonte").value) &&
+    (!$("rede").value || (c.redes || []).includes($("rede").value)) &&
+    (!$("soNovas").checked || c.nova) &&
+    ($("verOcultas").checked || !ocultas.has(chave(c))) &&
+    (!termo || [c.titulo, c.criador, c.descricao].join(" ").toLowerCase().includes(termo)));
+}
+
+function card(c, i) {
+  const campos = [["Fonte", c.fonte], ["Pagamento", c.pagamento], ["Redes", lista(c.redes)], ["Orçamento", c.orcamento],
+                  ["Prazo", c.prazo], ["Autorização", c.autorizacao], ["Categoria", c.categoria]];
+  const dl = el("dl");
+  campos.forEach(([k, v]) => dl.append(el("dt", { textContent: k }), el("dd", { textContent: v ?? "não informado" })));
+  const oculta = ocultas.has(chave(c));
+  const botao = el("button", { textContent: oculta ? "Mostrar" : "Ocultar", onclick: () => {
+    oculta ? ocultas.delete(chave(c)) : ocultas.add(chave(c));
+    localStorage.setItem("ocultas", JSON.stringify([...ocultas]));
+    render();
+  }});
+  const link = seguro(c.link);
+  return el("article", { className: "card" + (oculta ? " oculta" : "") },
+    el("h2", {}, `${i + 1}. ${c.criador || c.titulo || "Sem nome"}`, c.nova ? el("span", { className: "nova", textContent: "NOVA" }) : null),
+    c.criador && c.titulo ? el("div", { textContent: c.titulo }) : null,
+    dl,
+    c.descricao ? el("details", {}, el("summary", { textContent: "Regras e descrição" }), el("p", { textContent: c.descricao })) : null,
+    el("div", { className: "acoes" }, link ? el("a", { href: link, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir campanha" }) : null, botao));
+}
+
+function render() {
+  const co = dados.coleta;
+  if (!co) {
+    $("resumo").textContent = "Nenhuma coleta ainda. Clique em “Buscar campanhas” (leva uns 15 segundos).";
+  } else {
+    const novas = co.campanhas.filter(c => c.nova).length;
+    $("resumo").textContent = `${co.campanhas.length} campanhas abertas (${novas} novas), ${co.excluidas || 0} excluídas por política/apostas. ` +
+      `Coletado em ${new Date(co.coletado_em).toLocaleString("pt-BR")}.`;
+    preencherSelect($("fonte"), co.campanhas.map(c => c.fonte));
+    preencherSelect($("rede"), co.campanhas.flatMap(c => c.redes || []));
+  }
+  const vs = visiveis();
+  $("lista").replaceChildren(...vs.map(card));
+  if (co && !vs.length) $("lista").append(el("p", { className: "resumo", textContent: "Nenhuma campanha com esses filtros." }));
+  $("erros").replaceChildren(...(co?.erros?.length ? co.erros : ["Nenhum"]).map(e => el("li", { textContent: e })));
+  $("manuais").replaceChildren(...dados.manuais.map(f => el("li", {},
+    seguro(f.link) ? el("a", { href: f.link, target: "_blank", rel: "noopener noreferrer", textContent: f.nome }) : f.nome,
+    f.obs ? ` — ${f.obs}` : "")));
+}
+
+function markdown() {
+  const co = dados.coleta, hoje = new Date().toISOString().slice(0, 10), vs = visiveis();
+  const linhas = [`# Campanhas de cortes — ${hoje}`, "", `${vs.length} campanhas abertas (${vs.filter(c => c.nova).length} novas). ${co.excluidas || 0} excluídas por política/apostas.`, ""];
+  vs.forEach((c, i) => linhas.push(
+    `## ${i + 1}. ${c.criador || c.titulo}${c.nova ? " — NOVA" : ""}`,
+    `- **Plataforma:** ${c.fonte}`, `- **Pagamento:** ${c.pagamento ?? "não informado"}`,
+    `  - Orçamento restante: ${c.orcamento ?? "não informado"}`, `- **Redes aceitas:** ${lista(c.redes) ?? "não informado"}`,
+    `- **Prazo:** ${c.prazo ?? "não informado"}`, `- **Autorização:** ${c.autorizacao ?? "não informado"}`, `- **Link:** ${c.link}`, ""));
+  const pendentes = [...(co.erros || []), ...dados.manuais.map(f => `${f.nome}: ${f.obs || "conferir à mão"}`)];
+  if (pendentes.length) linhas.push("## Fontes não verificadas", ...pendentes.map(p => `- ${p}`));
+  const a = el("a", { href: URL.createObjectURL(new Blob([linhas.join("\n")], { type: "text/markdown" })), download: `campanhas-${hoje}.md` });
+  a.click();
+}
+
+async function carregar(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  if (!r.ok) throw new Error(`erro ${r.status}`);
+  dados = await r.json();
+  render();
+}
+
+$("coletar").onclick = async () => {
+  const b = $("coletar");
+  b.disabled = true; b.textContent = "Buscando…";
+  try { await carregar("/api/coletar", { method: "POST", headers: { "X-App": "cortes" } }); }
+  catch (e) { alert("Falha na coleta: " + e.message); }
+  finally { b.disabled = false; b.textContent = "Buscar campanhas"; }
+};
+$("exportar").onclick = () => dados.coleta ? markdown() : alert("Faça uma coleta primeiro.");
+["busca", "fonte", "rede", "soNovas", "verOcultas"].forEach(id => $(id).oninput = render);
+carregar("/api/campanhas").catch(e => $("resumo").textContent = "Não consegui falar com o app: " + e.message);
+</script>
+</body>
+</html>

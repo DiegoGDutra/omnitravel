@@ -2,6 +2,11 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- Aplicação local (`app/`): uma página no navegador que junta coletor, filtro de política e apostas, marcação de campanhas novas, histórico de coletas, filtros (fonte, rede, busca, só novas), ocultar campanhas, lista de fontes manuais e exportação do resumo em Markdown. Só a biblioteca padrão; escuta apenas em 127.0.0.1.
+
 ## [0.1.0] - 2026-12-04
 
 ### Adicionado

@@ -4,9 +4,10 @@ Instruções para agentes de código (Claude Code, Codex, Cursor etc.) que traba
 
 ## O projeto
 
-Plugin do Claude Code que encontra campanhas de cortes (clipping) abertas e autorizadas pelos criadores. Duas partes:
+Aplicação local e plugin do Claude Code que encontram campanhas de cortes (clipping) abertas e autorizadas pelos criadores. Três partes:
 
 - `skills/campanhas-de-cortes/coletar.py`: coletor em Python. Baixa páginas públicas, extrai campanhas e devolve JSON. Trabalho mecânico.
+- `app/app.py` + `app/index.html`: aplicação local (servidor da biblioteca padrão + página única). Usa o coletor, tira política/apostas pelo texto, marca novas, guarda o histórico em `dados/`.
 - `skills/campanhas-de-cortes/SKILL.md`: instruções que o Claude segue para filtrar, julgar autorização e escrever o resumo.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md).
@@ -15,6 +16,7 @@ Detalhes em [docs/arquitetura.md](docs/arquitetura.md).
 
 ```bash
 python -m unittest discover -s tests -v                        # testes (sem internet, < 1 s)
+python app/app.py                                               # aplicação local no navegador
 python skills/campanhas-de-cortes/coletar.py -o campanhas.json  # coleta real (~15 s, acessa a internet)
 claude plugin validate .                                        # valida os manifestos do plugin
 ```

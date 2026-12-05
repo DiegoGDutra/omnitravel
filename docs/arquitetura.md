@@ -9,6 +9,18 @@ O projeto tem duas partes com papéis separados:
 
 A divisão existe por custo e confiabilidade: o que é mecânico (baixar páginas, extrair campos, descartar vencidas) fica no código, que é rápido e não gasta tokens. O que pede julgamento (o criador autorizou? a campanha é de apostas disfarçada?) fica com o Claude.
 
+## Aplicação local
+
+`app/app.py` sobe um `http.server` em 127.0.0.1:8765 e serve `app/index.html`. Rotas:
+
+| Rota | Faz |
+|---|---|
+| `GET /` | a página |
+| `GET /api/campanhas` | última coleta salva em `dados/` + fontes manuais lidas de `fontes.md` |
+| `POST /api/coletar` | roda `coletar.coletar()`, tira política/apostas pelo texto (`FORA_TEXTO`), marca novas comparando com a coleta anterior, calcula o CPM, ordena e salva em `dados/` |
+
+O `POST` exige o cabeçalho `X-App: cortes`, que só a própria página manda; isso impede que outro site aberto no navegador dispare coletas. Ocultar campanhas fica no `localStorage` do navegador. O app não julga autorização: mostra o sinal que a fonte dá e lembra o usuário de conferir.
+
 ## Fluxo
 
 ```mermaid

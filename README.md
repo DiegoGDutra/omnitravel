@@ -9,6 +9,16 @@ Plugin para o [Claude Code](https://code.claude.com) que encontra **campanhas de
 
 > **English:** A Claude Code plugin that finds open, creator-authorized clipping campaigns (streamers and podcasters paying clippers per view) across Brazilian and global platforms, filters out political and gambling content, and returns a daily summary. Docs are in Portuguese.
 
+## Começo rápido
+
+```bash
+python app/app.py
+```
+
+Abre `http://127.0.0.1:8765` no navegador. Clique em **Buscar campanhas** (uns 15 segundos) e pronto: lista única ordenada por valor por mil views, com as novas marcadas, filtros por fonte, rede e texto, botão para ocultar o que não interessa, a lista das fontes que precisam ser vistas à mão e **Exportar resumo** em Markdown. Cada coleta fica salva em `dados/`, e a próxima marca como **NOVA** o que não estava na anterior.
+
+Não precisa do Claude nem de nada instalado além do Python 3.10+. A skill do Claude (abaixo) continua disponível para quem quer o resumo com o julgamento de autorização feito pelo Claude.
+
 ## Por que existe
 
 Quem vive de cortes precisa olhar todo dia uma dúzia de plataformas (Viewx, Cut.Pro, Content Rewards, Vyro…), cada uma com seu formato, para descobrir o que abriu, quanto paga e quais são as regras. Este projeto faz essa ronda e devolve uma lista única, ordenada por pagamento, com as campanhas novas marcadas.
@@ -101,6 +111,9 @@ Arquitetura, técnicas de extração e formato do JSON: [`docs/arquitetura.md`](
 ## Estrutura
 
 ```
+app/
+  app.py               aplicação local (servidor + API)
+  index.html           a página
 .claude-plugin/
   plugin.json          manifesto do plugin
   marketplace.json     permite instalar direto deste repositório
