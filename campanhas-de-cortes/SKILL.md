@@ -16,9 +16,11 @@ Encontrar campanhas de cortes **abertas e autorizadas pelo criador** e entregar 
 
 ## Passo a passo
 
-1. Leia [fontes.md](fontes.md). Para cada fonte sem link confirmado, pesquise o site oficial; se achar, anote o link no arquivo.
-2. Visite cada fonte e liste as campanhas abertas. Páginas que exigem login: não entre; registre a fonte em "Fontes não verificadas" com o motivo.
-3. Para cada campanha, colete os campos do formato abaixo. Abra a página da campanha quando a listagem não trouxer tudo.
+1. Rode o coletor, que lê as fontes com listagem pública (Content Rewards, Ssemble, Viewx, Cut.Pro) e já descarta campanhas vencidas:
+   `python <pasta desta skill>/coletar.py > campanhas.json`
+   Use o JSON como base. Fontes que aparecerem em `erros` viram itens de "Fontes não verificadas".
+2. Para as demais fontes de [fontes.md](fontes.md) (as marcadas "manual"), visite a página e liste as campanhas abertas. Fonte sem link confirmado: pesquise o site oficial e anote no arquivo. Páginas que exigem login: não entre; registre a fonte em "Fontes não verificadas" com o motivo.
+3. Para cada campanha, complete os campos do formato abaixo. A descrição do coletor vem cortada e a Viewx não informa redes nem regras na listagem: abra o link da campanha quando faltar algo, mas só para as que passarem nas regras 1 e 2.
 4. Aplique as regras 1 e 2. Guarde as excluídas para a contagem final (sem detalhar).
 5. Descarte campanhas encerradas, sem orçamento restante ou com prazo vencido.
 6. Junte duplicatas (a mesma campanha listada em mais de uma fonte): uma entrada, todos os links.
