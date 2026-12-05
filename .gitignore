@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+# saídas geradas pela skill
+campanhas.json
+relatorios-cortes/

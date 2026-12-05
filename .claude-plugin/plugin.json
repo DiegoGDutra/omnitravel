@@ -1,0 +1,14 @@
+{
+  "name": "campanhas-de-cortes",
+  "displayName": "Campanhas de cortes",
+  "version": "0.1.0",
+  "description": "Busca campanhas de cortes (clipping) abertas e autorizadas pelos criadores e entrega um resumo diário para o clipador escolher.",
+  "author": {
+    "name": "DiegoGDutra",
+    "url": "https://github.com/DiegoGDutra"
+  },
+  "homepage": "https://github.com/DiegoGDutra/campanhas-de-cortes",
+  "repository": "https://github.com/DiegoGDutra/campanhas-de-cortes",
+  "license": "MIT",
+  "keywords": ["clipping", "cortes", "clipadores", "streamers", "podcasts", "kick", "skill"]
+}

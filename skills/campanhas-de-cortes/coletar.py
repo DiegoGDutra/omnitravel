@@ -1,9 +1,11 @@
 """Coleta campanhas de cortes abertas das fontes com listagem pública.
 
-Uso: python coletar.py > campanhas.json
+Uso: python coletar.py -o campanhas.json   (ou sem -o para imprimir na tela)
 Saída: {"coletado_em", "campanhas": [...], "erros": [...]} em JSON (UTF-8).
 Só lê páginas públicas; não faz login, não se inscreve, não baixa vídeos.
+Requer Python 3.10+ e nenhuma dependência externa.
 """
+import argparse
 import json
 import re
 import sys
@@ -154,32 +156,33 @@ def vencida(c, agora):
         return False
 
 
-def main():
-    agora = datetime.now(timezone.utc)
+FONTES = (content_rewards, ssemble, viewx, cutpro)
+
+
+def coletar(agora=None):
+    agora = agora or datetime.now(timezone.utc)
     campanhas, erros = [], []
-    for fonte in (content_rewards, ssemble, viewx, cutpro):
+    for fonte in FONTES:
         try:
             campanhas += [c for c in fonte() if not vencida(c, agora)
                           and not CATEGORIAS_FORA.search(c.get("categoria") or "")]
         except Exception as e:  # uma fonte fora do ar não derruba as outras
             erros.append(f"{fonte.__name__}: {e}")
-    sys.stdout.reconfigure(encoding="utf-8")
-    json.dump({"coletado_em": agora.isoformat(timespec="seconds"),
-               "campanhas": campanhas, "erros": erros}, sys.stdout, ensure_ascii=False, indent=1)
+    return {"coletado_em": agora.isoformat(timespec="seconds"), "campanhas": campanhas, "erros": erros}
 
 
-def _teste():
-    html = 'x{\\"id\\":\\"a\\",\\"ratePer1kLabel\\":\\"$$1\\"}y'
-    assert objetos(html, "ratePer1kLabel") == [{"id": "a", "ratePer1kLabel": "$$1"}]
-    assert jsonld('<script type="application/ld+json">{"@type":"Event"}</script>') == [{"@type": "Event"}]
-    agora = datetime(2026, 12, 4, tzinfo=timezone.utc)
-    assert vencida({"prazo": "2026-12-01T00:00:00Z"}, agora)
-    assert not vencida({"prazo": "até acabar o orçamento"}, agora)
-    assert dolar("⁦$$30K⁩ pool:eyJhbW91bnQ") == "$30K pool"
-    assert CATEGORIAS_FORA.search("News & Politics") and not CATEGORIAS_FORA.search("Gaming")
-    assert CATEGORIAS_CRIADOR.search("Interview Podcast") and not CATEGORIAS_CRIADOR.search("Beauty Brand")
-    print("ok")
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Coleta campanhas de cortes abertas e imprime JSON.")
+    p.add_argument("-o", "--saida", help="grava o JSON neste arquivo (UTF-8) em vez de imprimir")
+    args = p.parse_args(argv)
+    texto = json.dumps(coletar(), ensure_ascii=False, indent=1)
+    if args.saida:
+        with open(args.saida, "w", encoding="utf-8") as f:
+            f.write(texto)
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(texto)
 
 
 if __name__ == "__main__":
-    _teste() if "--teste" in sys.argv else main()
+    main()

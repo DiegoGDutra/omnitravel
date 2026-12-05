@@ -1,0 +1,15 @@
+{
+  "name": "diegogdutra",
+  "owner": {
+    "name": "DiegoGDutra",
+    "url": "https://github.com/DiegoGDutra"
+  },
+  "description": "Plugins de DiegoGDutra para Claude Code.",
+  "plugins": [
+    {
+      "name": "campanhas-de-cortes",
+      "source": "./",
+      "description": "Busca campanhas de cortes (clipping) abertas e autorizadas pelos criadores e entrega um resumo diário."
+    }
+  ]
+}
