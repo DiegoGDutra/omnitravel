@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import threading
+import urllib.parse
 import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +21,7 @@ RAIZ = PASTA.parent
 SKILL = RAIZ / "skills" / "campanhas-de-cortes"
 sys.path.insert(0, str(SKILL))
 import coletar  # noqa: E402
+import cortes  # noqa: E402
 import momentos  # noqa: E402
 
 DADOS = RAIZ / "dados"  # histórico: uma coleta por arquivo JSON
@@ -93,6 +95,10 @@ VIGIAS = {}  # canal -> momentos.Vigia
 TRAVA = threading.Lock()
 
 
+def estado_cortes():
+    return {"chave": bool(cortes.chave()), "pasta": str(cortes.PASTA_CORTES), "projetos": cortes.projetos()[::-1]}
+
+
 def guardar_momento(m):
     with TRAVA:
         DADOS.mkdir(exist_ok=True)
@@ -135,6 +141,10 @@ class Handler(BaseHTTPRequestHandler):
             self.responder(estado_momentos())
         elif self.path == "/api/campanhas":
             self.responder({"coleta": ultima(), "manuais": fontes_manuais()})
+        elif self.path == "/api/cortes":
+            self.responder(estado_cortes())
+        elif self.path.startswith("/cortes/"):
+            self.servir_corte(self.path[len("/cortes/"):])
         else:
             self.responder({"erro": "não encontrado"}, status=404)
 
@@ -144,17 +154,48 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder({"erro": "não permitido"}, status=403)
         if self.path == "/api/coletar":
             return self.responder({"coleta": nova_coleta(), "manuais": fontes_manuais()})
-        if self.path not in ("/api/vigiar", "/api/parar"):
-            return self.responder({"erro": "não encontrado"}, status=404)
         try:
             corpo = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
-            canal = str(corpo.get("canal", "")).strip().lower().lstrip("#")
-        except (ValueError, AttributeError):
-            canal = ""
+            if not isinstance(corpo, dict):
+                raise ValueError
+        except ValueError:
+            return self.responder({"erro": "pedido inválido"}, status=400)
+        if self.path.startswith("/api/cortes/"):
+            return self.post_cortes(corpo)
+        if self.path not in ("/api/vigiar", "/api/parar"):
+            return self.responder({"erro": "não encontrado"}, status=404)
+        canal = str(corpo.get("canal", "")).strip().lower().lstrip("#")
         if not momentos.CANAL_OK.match(canal):
             return self.responder({"erro": "nome de canal inválido"}, status=400)
         (vigiar if self.path == "/api/vigiar" else parar)(canal)
         self.responder(estado_momentos())
+
+    def post_cortes(self, corpo):
+        try:
+            if self.path == "/api/cortes/chave":
+                cortes.salvar_chave(str(corpo.get("chave", "")))
+            elif self.path == "/api/cortes/criar":
+                video, campanha = str(corpo.get("video", "")).strip(), corpo.get("campanha")
+                if not re.match(r"^https://\S+$", video):
+                    return self.responder({"erro": "cole o link https do vídeo"}, status=400)
+                # Só conteúdo autorizado: exige a campanha e a confirmação de que o usuário entrou nela.
+                if not isinstance(campanha, dict) or not campanha.get("link") or corpo.get("confirmo") is not True:
+                    return self.responder({"erro": "escolha a campanha e confirme que entrou nela"}, status=400)
+                campanha = {k: campanha.get(k) for k in ("titulo", "criador", "fonte", "link")}
+                cortes.criar(video, campanha, str(corpo.get("hashtags", "")), str(corpo.get("pedido", "")).strip())
+            elif self.path == "/api/cortes/atualizar":
+                cortes.atualizar()
+            else:
+                return self.responder({"erro": "não encontrado"}, status=404)
+        except (RuntimeError, OSError) as e:
+            return self.responder({"erro": str(e)}, status=502)
+        self.responder(estado_cortes())
+
+    def servir_corte(self, caminho):
+        arquivo = (cortes.PASTA_CORTES / urllib.parse.unquote(caminho)).resolve()
+        if not arquivo.is_relative_to(cortes.PASTA_CORTES.resolve()) or arquivo.suffix != ".mp4" or not arquivo.is_file():
+            return self.responder({"erro": "não encontrado"}, status=404)
+        self.responder(arquivo.read_bytes(), "video/mp4")
 
     def log_message(self, *args):
         pass

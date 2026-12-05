@@ -39,6 +39,17 @@
   .momentos input { font: inherit; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: inherit; }
   .canal { display: inline-flex; gap: .5rem; align-items: center; margin: .5rem .5rem 0 0; padding: .2rem .2rem .2rem .7rem; border-radius: 99px; background: var(--fundo); }
   .canal button { padding: .1rem .6rem; }
+  .ok { color: #16a34a; }
+  .cortes { border: 1px solid var(--borda); border-radius: 10px; padding: .5rem 1rem; margin-top: 1rem; }
+  .cortes h2 { font-size: 1.1rem; }
+  .cortes form { display: grid; gap: .5rem; max-width: 640px; }
+  .cortes input, .cortes select, .cortes textarea { font: inherit; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: inherit; }
+  .cortes select option { color: initial; }
+  .projeto { border-top: 1px solid var(--borda); padding: .5rem 0; }
+  .corte { display: grid; grid-template-columns: 160px 1fr; gap: 1rem; margin: .75rem 0; }
+  .corte video { width: 160px; border-radius: 8px; background: #000; }
+  .corte textarea { width: 100%; min-height: 6rem; }
+  .semCampanha { color: #dc2626; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -50,6 +61,18 @@
   </div>
 </header>
 <p class="resumo" id="resumo">Carregando…</p>
+
+<details class="aviso" open>
+  <summary><strong>Como funciona (e por que é legal)</strong></summary>
+  <ol>
+    <li><strong>Buscar campanhas:</strong> o app lista quem está pagando por cortes. A campanha é a autorização do criador para cortar e postar.</li>
+    <li><strong>Entrar na campanha:</strong> abra o link, leia as regras e se inscreva na plataforma. Isso é com você; o app não se inscreve.</li>
+    <li><strong>Vigiar o chat:</strong> digite o canal da Twitch desse criador. O app avisa quando o chat explode e confere se há campanha aberta.</li>
+    <li><strong>Cortar:</strong> abra o VOD perto do horário e recorte no seu editor, seguindo as regras da campanha (hashtags, marcação, duração).</li>
+    <li><strong>Postar:</strong> poste e mande o link para a plataforma, que conta as views e paga.</li>
+  </ol>
+  Sem campanha aberta do criador, não corte: aí é violação de direito autoral.
+</details>
 
 <section class="topo" id="topo" hidden>
   <h2>Mais pagam agora</h2>
@@ -66,6 +89,30 @@
   </form>
   <div id="canais"></div>
   <ul id="listaMomentos"></ul>
+</section>
+
+<section class="cortes">
+  <h2>Fazer cortes (OpusClip)</h2>
+  <div id="semChave" hidden>
+    <p class="resumo">Precisa de um plano do OpusClip com API (Pro, Max ou Business). Pegue a chave no canto inferior esquerdo do
+      <a href="https://clip.opus.pro/dashboard" target="_blank" rel="noopener noreferrer">painel do OpusClip</a>. Ela fica só no seu computador, em <code>dados/</code>.</p>
+    <form id="formChave">
+      <input id="chave" type="password" placeholder="chave da API do OpusClip" aria-label="Chave da API do OpusClip" required autocomplete="off">
+      <button class="principal">Salvar chave</button>
+    </form>
+  </div>
+  <form id="formCorte" hidden>
+    <select id="campanhaCorte" aria-label="Campanha" required><option value="">Escolha a campanha em que você entrou…</option></select>
+    <input id="videoCorte" type="url" placeholder="link do vídeo (YouTube, Twitch, Google Drive…)" aria-label="Link do vídeo" required pattern="https://.*">
+    <input id="hashtagsCorte" placeholder="hashtags e @ obrigatórios da campanha (ex.: #tcgnl @tcg.nl)" aria-label="Hashtags obrigatórias">
+    <input id="pedidoCorte" placeholder="o que cortar (opcional, ex.: as cartas raras saindo do pacote)" aria-label="O que cortar">
+    <label><input type="checkbox" id="confirmoCorte" required> Entrei nesta campanha e o vídeo é do criador dela ou é o material que ela indica.</label>
+    <button class="principal">Gerar cortes</button>
+    <button type="button" id="trocarChave">Trocar chave do OpusClip</button>
+    <span class="resumo">Gasta créditos do OpusClip: 1 por minuto de vídeo, no mínimo 10 por projeto. Os cortes ficam prontos em alguns minutos.</span>
+  </form>
+  <p class="resumo" id="pastaCortes"></p>
+  <div id="projetos"></div>
 </section>
 
 <div class="aviso">
@@ -157,6 +204,7 @@ function render() {
     preencherSelect($("rede"), co.campanhas.flatMap(c => c.redes || []));
   }
   renderTopo();
+  preencherCampanhasCorte();
   const vs = visiveis();
   $("lista").replaceChildren(...vs.map(card));
   if (co && !vs.length) $("lista").append(el("p", { className: "resumo", textContent: "Nenhuma campanha com esses filtros." }));
@@ -177,17 +225,68 @@ function renderTopo() {
   }));
 }
 
+// Cortar só com autorização: a campanha aberta do criador é essa autorização.
+function campanhaDo(canal) {
+  return (dados.coleta?.campanhas || []).find(c => [c.criador, c.titulo, c.link].join(" ").toLowerCase().includes(canal)) || null;
+}
+
+function autorizacao(canal) {
+  const c = campanhaDo(canal), link = seguro(c?.link);
+  if (!c) return el("span", { className: "semCampanha", textContent: "sem campanha aberta — não corte" });
+  return el("span", { className: "ok" }, "campanha: ",
+    link ? el("a", { href: link, target: "_blank", rel: "noopener noreferrer", textContent: `${c.titulo || c.criador} (${c.fonte})` }) : c.fonte);
+}
+
 async function momentosApi(url, canal) {
   const r = await fetch(url, canal ? { method: "POST", headers: { "X-App": "cortes" }, body: JSON.stringify({ canal }) } : undefined);
   const m = await r.json();
   if (!r.ok) return alert(m.erro || `erro ${r.status}`);
   $("canais").replaceChildren(...Object.entries(m.canais).map(([c, estado]) =>
-    el("span", { className: "canal" }, `${c}: ${estado}`, el("button", { textContent: "Parar", onclick: () => momentosApi("/api/parar", c) }))));
+    el("span", { className: "canal" }, `${c}: ${estado} · `, autorizacao(c), el("button", { textContent: "Parar", onclick: () => momentosApi("/api/parar", c) }))));
   $("listaMomentos").replaceChildren(...(m.momentos.length ? m.momentos.map(mo => el("li", {},
     el("b", { textContent: new Date(mo.horario).toLocaleString("pt-BR") }), ` — `,
     el("a", { href: `https://www.twitch.tv/${mo.canal}/videos?filter=archives`, target: "_blank", rel: "noopener noreferrer", textContent: mo.canal }),
-    ` — ${mo.mensagens} mensagens em 10 s (média ${mo.media}) — ${mo.amostra.join(" · ")}`))
+    ` — ${mo.mensagens} mensagens em 10 s (média ${mo.media}) — ${mo.amostra.join(" · ")} — `, autorizacao(mo.canal)))
     : [el("li", { className: "resumo", textContent: "Nenhum momento ainda." })]));
+}
+
+let pendentes = false;
+
+function renderCortes(d) {
+  $("semChave").hidden = d.chave;
+  $("formCorte").hidden = !d.chave;
+  $("pastaCortes").textContent = d.projetos.length ? `Os vídeos e as legendas ficam em ${d.pasta}. Revise, poste e envie o link na campanha.` : "";
+  pendentes = d.projetos.some(p => p.status === "processando");
+  $("projetos").replaceChildren(...d.projetos.map(p => {
+    const campLink = seguro(p.campanha.link);
+    return el("div", { className: "projeto" },
+      el("strong", { textContent: p.campanha.titulo || p.campanha.criador || "Campanha" }), " · ",
+      campLink ? el("a", { href: campLink, target: "_blank", rel: "noopener noreferrer", textContent: "enviar o link na campanha" }) : null,
+      el("div", { className: "resumo", textContent: p.status === "pronto" ? `${p.cortes.length} cortes prontos` :
+        (p.erro ? `erro: ${p.erro}` : "processando no OpusClip… o app confere a cada minuto") }),
+      ...p.cortes.map(c => {
+        const area = el("textarea", { value: c.legenda, readOnly: true, ariaLabel: "Legenda" });
+        return el("div", { className: "corte" },
+          el("video", { src: "/cortes/" + c.arquivo.split("/").map(encodeURIComponent).join("/"), controls: true, preload: "metadata" }),
+          el("div", {}, el("div", { textContent: `${c.titulo || "Corte"} (${c.duracao} s)` }), area,
+            el("button", { textContent: "Copiar legenda", onclick: () => navigator.clipboard.writeText(c.legenda) })));
+      }));
+  }));
+}
+
+async function cortesApi(caminho, corpo) {
+  const r = await fetch(caminho, corpo ? { method: "POST", headers: { "X-App": "cortes" }, body: JSON.stringify(corpo) } : undefined);
+  const d = await r.json();
+  if (!r.ok) { alert(d.erro || `erro ${r.status}`); return false; }
+  renderCortes(d);
+  return true;
+}
+
+function preencherCampanhasCorte() {
+  const sel = $("campanhaCorte"), atual = sel.value;
+  sel.length = 1;
+  (dados.coleta?.campanhas || []).forEach((c, i) => sel.add(new Option(`${c.criador || c.titulo} — ${c.pagamento || "pagamento não informado"} (${c.fonte})`, i)));
+  sel.value = atual;
 }
 
 function markdown() {
@@ -222,6 +321,19 @@ $("exportar").onclick = () => dados.coleta ? markdown() : alert("Faça uma colet
 ["busca", "fonte", "rede", "soNovas", "verOcultas"].forEach(id => $(id).oninput = render);
 $("formVigiar").onsubmit = e => { e.preventDefault(); momentosApi("/api/vigiar", $("canal").value.trim()); $("canal").value = ""; };
 momentosApi("/api/momentos");
+$("formChave").onsubmit = async e => { e.preventDefault(); if (await cortesApi("/api/cortes/chave", { chave: $("chave").value })) $("chave").value = ""; };
+$("formCorte").onsubmit = async e => {
+  e.preventDefault();
+  const b = e.submitter; b.disabled = true;
+  const ok = await cortesApi("/api/cortes/criar", {
+    campanha: dados.coleta.campanhas[$("campanhaCorte").value], video: $("videoCorte").value.trim(),
+    hashtags: $("hashtagsCorte").value, pedido: $("pedidoCorte").value, confirmo: $("confirmoCorte").checked });
+  b.disabled = false;
+  if (ok) $("formCorte").reset();
+};
+$("trocarChave").onclick = () => { $("semChave").hidden = false; $("chave").focus(); };
+cortesApi("/api/cortes");
+setInterval(() => pendentes && cortesApi("/api/cortes/atualizar", {}), 60000);
 setInterval(() => momentosApi("/api/momentos"), 5000);
 carregar("/api/campanhas").catch(e => $("resumo").textContent = "Não consegui falar com o app: " + e.message);
 </script>

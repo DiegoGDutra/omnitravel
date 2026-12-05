@@ -19,6 +19,8 @@ Abre `http://127.0.0.1:8765` no navegador. Clique em **Buscar campanhas** (uns 1
 
 **Momentos das lives:** digite o canal da Twitch de um criador com campanha aberta e clique em **Vigiar chat**. O app lê o chat (sem login, sem gravar vídeo) e, quando as mensagens disparam (risadas, emotes), anota o horário e as reações mais comuns. Abra o VOD nesse horário e faça o corte. Por enquanto só Twitch; a Kick bloqueia acesso automático ao chat.
 
+**Fazer cortes (OpusClip):** escolha a campanha em que você entrou, cole o link do vídeo (YouTube, Twitch, Google Drive…), as hashtags obrigatórias e, se quiser, o que cortar. O OpusClip escolhe os melhores trechos e, em alguns minutos, os cortes verticais aparecem na página com a legenda pronta para copiar. Os arquivos ficam em `dados/cortes/`. Você revisa, posta e envia o link na campanha: o app não posta nada. Precisa de um plano do OpusClip com API (Pro, Max ou Business); a chave fica só no seu computador. Gasta 1 crédito por minuto de vídeo, no mínimo 10 por projeto.
+
 Não precisa do Claude nem de nada instalado além do Python 3.10+. A skill do Claude (abaixo) continua disponível para quem quer o resumo com o julgamento de autorização feito pelo Claude.
 
 ## Por que existe
@@ -117,6 +119,7 @@ app/
   app.py               aplicação local (servidor + API)
   index.html           a página
   momentos.py          detector de momentos (chat da Twitch)
+  cortes.py            cortes com a API do OpusClip
 .claude-plugin/
   plugin.json          manifesto do plugin
   marketplace.json     permite instalar direto deste repositório
@@ -139,7 +142,7 @@ Os testes não acessam a internet. O CI roda em Python 3.10, 3.12 e 3.13 a cada 
 
 ## Roadmap
 
-- [ ] Fazer os cortes via OpusClip ou VideoDB
+- [x] Fazer os cortes via OpusClip
 - [ ] Gerar títulos, legendas e hashtags no padrão de cada campanha
 - [ ] Ler Vyro e Clipou pelo coletor
 

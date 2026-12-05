@@ -19,9 +19,22 @@ A divisão existe por custo e confiabilidade: o que é mecânico (baixar página
 | `GET /api/campanhas` | última coleta salva em `dados/` + fontes manuais lidas de `fontes.md` |
 | `GET /api/momentos` | canais vigiados e os últimos 100 momentos (de `dados/momentos.jsonl`) |
 | `POST /api/vigiar`, `POST /api/parar` | começa ou para de ler o chat de um canal (`{"canal": "nome"}`) |
+| `GET /api/cortes` | se há chave do OpusClip salva e os projetos de corte |
+| `POST /api/cortes/chave`, `/api/cortes/criar`, `/api/cortes/atualizar` | salva a chave; cria um projeto no OpusClip; busca os cortes dos projetos em andamento |
+| `GET /cortes/<projeto>/<arquivo>.mp4` | serve um corte baixado (só `.mp4` dentro de `dados/cortes/`) |
 | `POST /api/coletar` | roda `coletar.coletar()`, tira política/apostas pelo texto (`FORA_TEXTO`), marca novas comparando com a coleta anterior, calcula o CPM, ordena e salva em `dados/` |
 
 O `POST` exige o cabeçalho `X-App: cortes`, que só a própria página manda; isso impede que outro site aberto no navegador dispare coletas. Ocultar campanhas fica no `localStorage` do navegador. O app não julga autorização: mostra o sinal que a fonte dá e lembra o usuário de conferir.
+
+### Cortes com o OpusClip
+
+`app/cortes.py` usa a [API oficial do OpusClip](https://help.opus.pro/api-reference/overview.md) com a chave do usuário (`dados/opusclip-chave.txt`, fora do git):
+
+1. `POST /api/clip-projects` com o link do vídeo, o título da campanha e o modelo `ClipAnything` (serve para qualquer tipo de vídeo). O pedido "o que cortar" vira `customPrompt`.
+2. A página chama `/api/cortes/atualizar` a cada minuto enquanto houver projeto em andamento. O app consulta `GET /api/exportable-clips?q=findByProjectId`; a API não expõe o andamento, então "tem cortes" = pronto.
+3. Pronto: baixa cada `uriForExport` e grava a legenda (título + hashtags do OpusClip + hashtags obrigatórias da campanha, sem repetir) em `dados/cortes/<projeto>/`.
+
+O servidor só cria o projeto se o pedido trouxer a campanha e a confirmação do usuário de que entrou nela. A API de postagem do OpusClip não é usada.
 
 ### Detector de momentos
 
