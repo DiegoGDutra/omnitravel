@@ -17,9 +17,17 @@ A divisão existe por custo e confiabilidade: o que é mecânico (baixar página
 |---|---|
 | `GET /` | a página |
 | `GET /api/campanhas` | última coleta salva em `dados/` + fontes manuais lidas de `fontes.md` |
+| `GET /api/momentos` | canais vigiados e os últimos 100 momentos (de `dados/momentos.jsonl`) |
+| `POST /api/vigiar`, `POST /api/parar` | começa ou para de ler o chat de um canal (`{"canal": "nome"}`) |
 | `POST /api/coletar` | roda `coletar.coletar()`, tira política/apostas pelo texto (`FORA_TEXTO`), marca novas comparando com a coleta anterior, calcula o CPM, ordena e salva em `dados/` |
 
 O `POST` exige o cabeçalho `X-App: cortes`, que só a própria página manda; isso impede que outro site aberto no navegador dispare coletas. Ocultar campanhas fica no `localStorage` do navegador. O app não julga autorização: mostra o sinal que a fonte dá e lembra o usuário de conferir.
+
+### Detector de momentos
+
+`app/momentos.py` entra no chat IRC da Twitch (`irc.chat.twitch.tv:6667`) como visitante anônimo (`justinfan`), uma thread por canal. Conta as mensagens em janelas de 10 s; uma janela vira momento quando tem pelo menos 3 vezes a média dos últimos 5 minutos e pelo menos 8 mensagens, com 60 s de pausa entre momentos. Os números ficam no topo do arquivo para calibrar. O nome do canal é validado (`CANAL_OK`) antes de ir para o IRC.
+
+Limites: só Twitch (o chat da Kick passa por Pusher e a API da Kick bloqueia bots); o horário é o do relógio, não o tempo do VOD (para isso seria preciso a API da Twitch com chave).
 
 ## Fluxo
 

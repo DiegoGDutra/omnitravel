@@ -15,7 +15,9 @@ Plugin para o [Claude Code](https://code.claude.com) que encontra **campanhas de
 python app/app.py
 ```
 
-Abre `http://127.0.0.1:8765` no navegador. Clique em **Buscar campanhas** (uns 15 segundos) e pronto: lista única ordenada por valor por mil views, com as novas marcadas, filtros por fonte, rede e texto, botão para ocultar o que não interessa, a lista das fontes que precisam ser vistas à mão e **Exportar resumo** em Markdown. Cada coleta fica salva em `dados/`, e a próxima marca como **NOVA** o que não estava na anterior.
+Abre `http://127.0.0.1:8765` no navegador. Clique em **Buscar campanhas** (uns 15 segundos) e pronto: lista única ordenada por valor por mil views, com as novas marcadas, filtros por fonte, rede e texto, botão para ocultar o que não interessa, a lista das fontes que precisam ser vistas à mão e **Exportar resumo** em Markdown. Cada coleta fica salva em `dados/`, e a próxima marca como **NOVA** o que não estava na anterior. No topo aparecem as 5 campanhas que mais pagam.
+
+**Momentos das lives:** digite o canal da Twitch de um criador com campanha aberta e clique em **Vigiar chat**. O app lê o chat (sem login, sem gravar vídeo) e, quando as mensagens disparam (risadas, emotes), anota o horário e as reações mais comuns. Abra o VOD nesse horário e faça o corte. Por enquanto só Twitch; a Kick bloqueia acesso automático ao chat.
 
 Não precisa do Claude nem de nada instalado além do Python 3.10+. A skill do Claude (abaixo) continua disponível para quem quer o resumo com o julgamento de autorização feito pelo Claude.
 
@@ -114,6 +116,7 @@ Arquitetura, técnicas de extração e formato do JSON: [`docs/arquitetura.md`](
 app/
   app.py               aplicação local (servidor + API)
   index.html           a página
+  momentos.py          detector de momentos (chat da Twitch)
 .claude-plugin/
   plugin.json          manifesto do plugin
   marketplace.json     permite instalar direto deste repositório

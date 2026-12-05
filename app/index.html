@@ -30,6 +30,15 @@
   .acoes a { padding: .4rem .9rem; border-radius: 8px; background: var(--destaque); color: #fff; text-decoration: none; }
   section { margin-top: 2rem; }
   li { margin: .25rem 0; }
+  .topo { border: 2px solid #16a34a; border-radius: 10px; padding: .5rem 1rem; }
+  .topo h2, .momentos h2 { font-size: 1.1rem; }
+  .topo ol { margin: .25rem 0; padding-left: 1.5rem; }
+  .topo b { color: #16a34a; }
+  .momentos { border: 1px solid var(--borda); border-radius: 10px; padding: .5rem 1rem; }
+  .momentos form { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .momentos input { font: inherit; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: inherit; }
+  .canal { display: inline-flex; gap: .5rem; align-items: center; margin: .5rem .5rem 0 0; padding: .2rem .2rem .2rem .7rem; border-radius: 99px; background: var(--fundo); }
+  .canal button { padding: .1rem .6rem; }
 </style>
 </head>
 <body>
@@ -41,6 +50,23 @@
   </div>
 </header>
 <p class="resumo" id="resumo">Carregando…</p>
+
+<section class="topo" id="topo" hidden>
+  <h2>Mais pagam agora</h2>
+  <ol id="topoLista"></ol>
+</section>
+
+<section class="momentos">
+  <h2>Momentos das lives</h2>
+  <p class="resumo">Digite o canal da Twitch de um criador com campanha aberta. O app lê o chat (sem login, sem gravar vídeo)
+    e marca quando ele explode. Procure esse horário no VOD para fazer o corte.</p>
+  <form id="formVigiar">
+    <input id="canal" placeholder="nome do canal na Twitch" aria-label="Canal da Twitch" required pattern="#?[A-Za-z0-9_]{3,25}">
+    <button class="principal">Vigiar chat</button>
+  </form>
+  <div id="canais"></div>
+  <ul id="listaMomentos"></ul>
+</section>
 
 <div class="aviso">
   Confira a <strong>autorização do criador</strong> na página da campanha antes de entrar. O app só lê páginas públicas:
@@ -130,6 +156,7 @@ function render() {
     preencherSelect($("fonte"), co.campanhas.map(c => c.fonte));
     preencherSelect($("rede"), co.campanhas.flatMap(c => c.redes || []));
   }
+  renderTopo();
   const vs = visiveis();
   $("lista").replaceChildren(...vs.map(card));
   if (co && !vs.length) $("lista").append(el("p", { className: "resumo", textContent: "Nenhuma campanha com esses filtros." }));
@@ -137,6 +164,30 @@ function render() {
   $("manuais").replaceChildren(...dados.manuais.map(f => el("li", {},
     seguro(f.link) ? el("a", { href: f.link, target: "_blank", rel: "noopener noreferrer", textContent: f.nome }) : f.nome,
     f.obs ? ` — ${f.obs}` : "")));
+}
+
+function renderTopo() {
+  const top = (dados.coleta?.campanhas || []).filter(c => c.cpm != null && !ocultas.has(chave(c))).slice(0, 5);
+  $("topo").hidden = !top.length;
+  $("topoLista").replaceChildren(...top.map(c => {
+    const link = seguro(c.link);
+    return el("li", {}, el("b", { textContent: c.pagamento }), " — ",
+      link ? el("a", { href: link, target: "_blank", rel: "noopener noreferrer", textContent: c.criador || c.titulo }) : (c.criador || c.titulo),
+      ` (${c.fonte}${c.orcamento ? ", " + c.orcamento : ""})`);
+  }));
+}
+
+async function momentosApi(url, canal) {
+  const r = await fetch(url, canal ? { method: "POST", headers: { "X-App": "cortes" }, body: JSON.stringify({ canal }) } : undefined);
+  const m = await r.json();
+  if (!r.ok) return alert(m.erro || `erro ${r.status}`);
+  $("canais").replaceChildren(...Object.entries(m.canais).map(([c, estado]) =>
+    el("span", { className: "canal" }, `${c}: ${estado}`, el("button", { textContent: "Parar", onclick: () => momentosApi("/api/parar", c) }))));
+  $("listaMomentos").replaceChildren(...(m.momentos.length ? m.momentos.map(mo => el("li", {},
+    el("b", { textContent: new Date(mo.horario).toLocaleString("pt-BR") }), ` — `,
+    el("a", { href: `https://www.twitch.tv/${mo.canal}/videos?filter=archives`, target: "_blank", rel: "noopener noreferrer", textContent: mo.canal }),
+    ` — ${mo.mensagens} mensagens em 10 s (média ${mo.media}) — ${mo.amostra.join(" · ")}`))
+    : [el("li", { className: "resumo", textContent: "Nenhum momento ainda." })]));
 }
 
 function markdown() {
@@ -169,6 +220,9 @@ $("coletar").onclick = async () => {
 };
 $("exportar").onclick = () => dados.coleta ? markdown() : alert("Faça uma coleta primeiro.");
 ["busca", "fonte", "rede", "soNovas", "verOcultas"].forEach(id => $(id).oninput = render);
+$("formVigiar").onsubmit = e => { e.preventDefault(); momentosApi("/api/vigiar", $("canal").value.trim()); $("canal").value = ""; };
+momentosApi("/api/momentos");
+setInterval(() => momentosApi("/api/momentos"), 5000);
 carregar("/api/campanhas").catch(e => $("resumo").textContent = "Não consegui falar com o app: " + e.message);
 </script>
 </body>

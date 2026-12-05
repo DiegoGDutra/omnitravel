@@ -8,6 +8,7 @@ Aplicação local e plugin do Claude Code que encontram campanhas de cortes (cli
 
 - `skills/campanhas-de-cortes/coletar.py`: coletor em Python. Baixa páginas públicas, extrai campanhas e devolve JSON. Trabalho mecânico.
 - `app/app.py` + `app/index.html`: aplicação local (servidor da biblioteca padrão + página única). Usa o coletor, tira política/apostas pelo texto, marca novas, guarda o histórico em `dados/`.
+- `app/momentos.py`: detector de momentos. Lê o chat da Twitch como visitante anônimo e marca picos de mensagens. Calibragem nas constantes do topo do arquivo.
 - `skills/campanhas-de-cortes/SKILL.md`: instruções que o Claude segue para filtrar, julgar autorização e escrever o resumo.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md).

@@ -2,15 +2,17 @@
 
 Uso: python app/app.py   (abre http://127.0.0.1:8765 sozinho)
 Junta o coletor, o filtro de política/apostas, a marcação de novas, o histórico
-e a lista de fontes manuais numa página só. Escuta apenas em 127.0.0.1.
+a lista de fontes manuais e o detector de momentos
+das lives (momentos.py) numa página só. Escuta apenas em 127.0.0.1.
 Requer Python 3.10+ e nenhuma dependência externa.
 """
 import json
 import re
 import sys
+import threading
 import webbrowser
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent
@@ -18,6 +20,7 @@ RAIZ = PASTA.parent
 SKILL = RAIZ / "skills" / "campanhas-de-cortes"
 sys.path.insert(0, str(SKILL))
 import coletar  # noqa: E402
+import momentos  # noqa: E402
 
 DADOS = RAIZ / "dados"  # histórico: uma coleta por arquivo JSON
 PORTA = 8765
@@ -85,6 +88,37 @@ def nova_coleta():
     return resultado
 
 
+ARQ_MOMENTOS = DADOS / "momentos.jsonl"
+VIGIAS = {}  # canal -> momentos.Vigia
+TRAVA = threading.Lock()
+
+
+def guardar_momento(m):
+    with TRAVA:
+        DADOS.mkdir(exist_ok=True)
+        with open(ARQ_MOMENTOS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(m, ensure_ascii=False) + "\n")
+
+
+def estado_momentos():
+    with TRAVA:
+        linhas = ARQ_MOMENTOS.read_text(encoding="utf-8").splitlines() if ARQ_MOMENTOS.exists() else []
+    return {"canais": {c: v.estado for c, v in VIGIAS.items()},
+            "momentos": [json.loads(x) for x in reversed(linhas[-100:])]}
+
+
+def vigiar(canal):
+    if canal not in VIGIAS or not VIGIAS[canal].is_alive():
+        VIGIAS[canal] = momentos.Vigia(canal, guardar_momento)
+        VIGIAS[canal].start()
+
+
+def parar(canal):
+    v = VIGIAS.pop(canal, None)
+    if v:
+        v.parar.set()
+
+
 class Handler(BaseHTTPRequestHandler):
     def responder(self, corpo, tipo="application/json; charset=utf-8", status=200):
         dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo, ensure_ascii=False).encode("utf-8")
@@ -97,6 +131,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.responder((PASTA / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/momentos":
+            self.responder(estado_momentos())
         elif self.path == "/api/campanhas":
             self.responder({"coleta": ultima(), "manuais": fontes_manuais()})
         else:
@@ -104,16 +140,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # Só aceita pedidos da própria página (barra outro site de disparar coletas pelo navegador).
-        if self.path != "/api/coletar" or self.headers.get("X-App") != "cortes":
+        if self.headers.get("X-App") != "cortes":
             return self.responder({"erro": "não permitido"}, status=403)
-        self.responder({"coleta": nova_coleta(), "manuais": fontes_manuais()})
+        if self.path == "/api/coletar":
+            return self.responder({"coleta": nova_coleta(), "manuais": fontes_manuais()})
+        if self.path not in ("/api/vigiar", "/api/parar"):
+            return self.responder({"erro": "não encontrado"}, status=404)
+        try:
+            corpo = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
+            canal = str(corpo.get("canal", "")).strip().lower().lstrip("#")
+        except (ValueError, AttributeError):
+            canal = ""
+        if not momentos.CANAL_OK.match(canal):
+            return self.responder({"erro": "nome de canal inválido"}, status=400)
+        (vigiar if self.path == "/api/vigiar" else parar)(canal)
+        self.responder(estado_momentos())
 
     def log_message(self, *args):
         pass
 
 
 def main():
-    servidor = HTTPServer(("127.0.0.1", PORTA), Handler)
+    servidor = ThreadingHTTPServer(("127.0.0.1", PORTA), Handler)
     url = f"http://127.0.0.1:{PORTA}"
     print(f"Campanhas de cortes rodando em {url}  (Ctrl+C para sair)")
     webbrowser.open(url)
